@@ -34,17 +34,28 @@ public class MessageSerializer extends StdSerializer<MessageOrBuilder> {
   private final boolean preservingProtoFieldNames;
   private final @Nullable TypeRegistry registry;
   private final JsonFormat.@Nullable TypeRegistry oldRegistry;
+  private final boolean preservingFieldDeclarationOrder;
 
   public MessageSerializer(
       boolean treatDefaultFieldsAsIs,
       boolean preservingProtoFieldNames,
       @Nullable TypeRegistry registry,
       JsonFormat.@Nullable TypeRegistry oldRegistry) {
+    this(treatDefaultFieldsAsIs, preservingProtoFieldNames, registry, oldRegistry, false);
+  }
+
+  public MessageSerializer(
+      final boolean treatDefaultFieldsAsIs,
+      final boolean preservingProtoFieldNames,
+      final @Nullable TypeRegistry registry,
+      final JsonFormat.@Nullable TypeRegistry oldRegistry,
+      final boolean preservingFieldDeclarationOrder) {
     super(MessageOrBuilder.class);
     this.treatDefaultFieldsAsIs = treatDefaultFieldsAsIs;
     this.preservingProtoFieldNames = preservingProtoFieldNames;
     this.registry = registry;
     this.oldRegistry = oldRegistry;
+    this.preservingFieldDeclarationOrder = preservingFieldDeclarationOrder;
   }
 
   @Override
@@ -81,6 +92,9 @@ public class MessageSerializer extends StdSerializer<MessageOrBuilder> {
       }
       if (omitNullFields) {
         printerBuilder.omitNullFields();
+      }
+      if (preservingFieldDeclarationOrder) {
+        printerBuilder.preservingFieldDeclarationOrder();
       }
       if (registry != null) {
         printerBuilder.usingTypeRegistry(registry);

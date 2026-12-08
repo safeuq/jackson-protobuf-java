@@ -114,6 +114,7 @@ public class JacksonFormat {
     private final boolean sortingMapKeys;
     private final boolean treatDefaultFieldsAsNull;
     private final boolean omitNullFields;
+    private final boolean preservingFieldDeclarationOrder;
 
     private Printer(
         TypeRegistry registry,
@@ -124,7 +125,8 @@ public class JacksonFormat {
         boolean printingEnumsAsInts,
         boolean sortingMapKeys,
         boolean treatDefaultFieldsAsNull,
-        boolean omitNullFields) {
+        boolean omitNullFields,
+        boolean preservingFieldDeclarationOrder) {
       this.registry = registry;
       this.oldRegistry = oldRegistry;
       this.shouldPrintDefaults = shouldOutputDefaults;
@@ -134,6 +136,7 @@ public class JacksonFormat {
       this.sortingMapKeys = sortingMapKeys;
       this.treatDefaultFieldsAsNull = treatDefaultFieldsAsNull;
       this.omitNullFields = omitNullFields;
+      this.preservingFieldDeclarationOrder = preservingFieldDeclarationOrder;
     }
 
     /**
@@ -162,6 +165,7 @@ public class JacksonFormat {
     private boolean sortingMapKeys;
     private boolean treatDefaultFieldsAsNull;
     private boolean omitNullFields;
+    private boolean preservingFieldDeclarationOrder;
 
     private PrinterBuilder() {
       this.registry = TypeRegistry.getEmptyTypeRegistry();
@@ -173,6 +177,7 @@ public class JacksonFormat {
       this.sortingMapKeys = false;
       this.treatDefaultFieldsAsNull = false;
       this.omitNullFields = false;
+      this.preservingFieldDeclarationOrder = false;
     }
 
     /**
@@ -307,6 +312,17 @@ public class JacksonFormat {
       return this;
     }
 
+    /**
+     * Modifier that writes fields in the order they are declared in the .proto file instead of
+     * field-number order (the default, which matches {@link JsonFormat}). The two orders differ
+     * only when field numbers are not ascending in declaration order. Extension fields follow the
+     * regular fields.
+     */
+    public PrinterBuilder preservingFieldDeclarationOrder() {
+      preservingFieldDeclarationOrder = true;
+      return this;
+    }
+
     public Printer build() {
       return new Printer(
           registry,
@@ -317,7 +333,8 @@ public class JacksonFormat {
           printingEnumsAsInts,
           sortingMapKeys,
           treatDefaultFieldsAsNull,
-          omitNullFields);
+          omitNullFields,
+          preservingFieldDeclarationOrder);
     }
   }
 
@@ -418,6 +435,16 @@ public class JacksonFormat {
     void print(final CharSequence text) throws IOException;
   }
 
+  /**
+   * Orders fields by their position in the .proto file. Extensions are indexed within their own
+   * scope, so they go after the regular fields and are tie-broken by number; otherwise an extension
+   * sharing an index with a regular field would replace it in a TreeMap.
+   */
+  private static final Comparator<FieldDescriptor> FIELD_DECLARATION_ORDER =
+      Comparator.comparing(FieldDescriptor::isExtension)
+          .thenComparingInt(FieldDescriptor::getIndex)
+          .thenComparingInt(FieldDescriptor::getNumber);
+
   /** A Printer converts protobuf messages to the proto3 JSON format. */
   private static final class PrinterImpl {
     private final TypeRegistry registry;
@@ -429,6 +456,7 @@ public class JacksonFormat {
     private final boolean sortingMapKeys;
     private final boolean treatDefaultFieldsAsNull;
     private final boolean omitNullFields;
+    private final boolean preservingFieldDeclarationOrder;
     private final JsonGenerator generator;
 
     PrinterImpl(@Nonnull Printer printer, JsonGenerator jsonGenerator) {
@@ -441,6 +469,7 @@ public class JacksonFormat {
       this.sortingMapKeys = printer.sortingMapKeys;
       this.treatDefaultFieldsAsNull = printer.treatDefaultFieldsAsNull;
       this.omitNullFields = printer.omitNullFields;
+      this.preservingFieldDeclarationOrder = printer.preservingFieldDeclarationOrder;
       this.generator = jsonGenerator;
     }
 
@@ -726,6 +755,12 @@ public class JacksonFormat {
             fieldsToPrint.put(field, message.getField(field));
           }
         }
+      }
+      if (preservingFieldDeclarationOrder) {
+        final Map<FieldDescriptor, Object> inDeclarationOrder =
+            new TreeMap<FieldDescriptor, Object>(FIELD_DECLARATION_ORDER);
+        inDeclarationOrder.putAll(fieldsToPrint);
+        fieldsToPrint = inDeclarationOrder;
       }
 
       for (Map.Entry<FieldDescriptor, Object> field : fieldsToPrint.entrySet()) {
