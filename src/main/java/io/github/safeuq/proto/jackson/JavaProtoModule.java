@@ -66,6 +66,7 @@ public class JavaProtoModule extends Module {
     context.addDeserializers(new MessageDeserializers(registry, oldRegistry));
     context.insertAnnotationIntrospector(
         new MessageAnnotationIntrospector(preservingProtoFieldNames));
+    context.setClassIntrospector(new MessageClassIntrospector());
   }
 
   public static Builder builder() {

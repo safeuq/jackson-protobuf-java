@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.fasterxml.jackson.databind.BeanDescription;
+import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.introspect.AnnotatedMember;
@@ -11,6 +12,7 @@ import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.module.jsonSchema.JsonSchemaGenerator;
 import com.google.protobuf.Int64Value;
+import com.google.protobuf.ProtocolStringList;
 import io.github.safeuq.proto.entities.Name;
 import io.github.safeuq.proto.entities.Person;
 import java.util.ArrayList;
@@ -172,5 +174,67 @@ public class MessagePropertiesTest {
     assertEquals("{\"balance\":\"5\"}", json);
     assertEquals(person, mapper.readValue(json, Person.class));
     assertEquals("\"5\"", mapper.writeValueAsString(Int64Value.of(5)));
+  }
+
+  public static class PlainTags {
+    public ProtocolStringList tags;
+  }
+
+  private static BeanPropertyDefinition property(
+      final BeanDescription description, final String name) {
+    return description.findProperties().stream()
+        .filter(property -> property.getName().equals(name))
+        .findFirst()
+        .orElseThrow(AssertionError::new);
+  }
+
+  @Test
+  public void testRepeatedStringPropertyIsList() {
+    final JsonMapper mapper = JsonMapper.builder().addModule(new JavaProtoModule()).build();
+    final JavaType stringList =
+        mapper.getTypeFactory().constructCollectionType(List.class, String.class);
+
+    for (final ObjectMapper introspecting : Arrays.asList(mapper, mapper.copy())) {
+      final BeanPropertyDefinition forSerialization =
+          property(
+              introspecting.getSerializationConfig().introspect(mapper.constructType(Person.class)),
+              "tags");
+      final BeanPropertyDefinition forDeserialization =
+          property(
+              introspecting
+                  .getDeserializationConfig()
+                  .introspect(mapper.constructType(Person.class)),
+              "tags");
+
+      assertEquals(stringList, forSerialization.getPrimaryType());
+      assertEquals(stringList, forSerialization.getPrimaryMember().getType());
+      assertEquals("getTagsList", forSerialization.getGetter().getName());
+      assertEquals(stringList, forDeserialization.getPrimaryType());
+    }
+  }
+
+  @Test
+  public void testProtocolStringListOutsideMessagesUnchanged() {
+    final JsonMapper mapper = JsonMapper.builder().addModule(new JavaProtoModule()).build();
+
+    assertEquals(
+        ProtocolStringList.class,
+        property(
+                mapper.getSerializationConfig().introspect(mapper.constructType(PlainTags.class)),
+                "tags")
+            .getRawPrimaryType());
+    assertEquals(
+        ProtocolStringList.class, mapper.constructType(ProtocolStringList.class).getRawClass());
+  }
+
+  @Test
+  public void testRepeatedStringRoundTrip() throws Exception {
+    final JsonMapper mapper = JsonMapper.builder().addModule(new JavaProtoModule()).build();
+    final Person person = Person.newBuilder().addTags("a").addTags("b").build();
+
+    final String json = mapper.writeValueAsString(person);
+
+    assertEquals("{\"tags\":[\"a\",\"b\"]}", json);
+    assertEquals(person, mapper.readValue(json, Person.class));
   }
 }
