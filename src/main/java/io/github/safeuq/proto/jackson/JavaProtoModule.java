@@ -26,24 +26,27 @@ public class JavaProtoModule extends Module {
   private final boolean preservingProtoFieldNames;
   private final @Nullable TypeRegistry registry;
   private final JsonFormat.@Nullable TypeRegistry oldRegistry;
+  private final boolean preservingFieldDeclarationOrder;
 
   /**
    * No-arg constructor for registering the module as SPI provider. It is generally preferable to
    * use the {@link #builder()} to construct this module.
    */
   public JavaProtoModule() {
-    this(false, false, null, null);
+    this(false, false, null, null, false);
   }
 
   private JavaProtoModule(
       boolean treatDefaultFieldsAsIs,
       boolean preservingProtoFieldNames,
       @Nullable TypeRegistry registry,
-      JsonFormat.@Nullable TypeRegistry oldRegistry) {
+      JsonFormat.@Nullable TypeRegistry oldRegistry,
+      boolean preservingFieldDeclarationOrder) {
     this.treatDefaultFieldsAsIs = treatDefaultFieldsAsIs;
     this.preservingProtoFieldNames = preservingProtoFieldNames;
     this.registry = registry;
     this.oldRegistry = oldRegistry;
+    this.preservingFieldDeclarationOrder = preservingFieldDeclarationOrder;
   }
 
   @Override
@@ -61,7 +64,11 @@ public class JavaProtoModule extends Module {
     SimpleSerializers simpleSerializers = new SimpleSerializers();
     simpleSerializers.addSerializer(
         new MessageSerializer(
-            treatDefaultFieldsAsIs, preservingProtoFieldNames, registry, oldRegistry));
+            treatDefaultFieldsAsIs,
+            preservingProtoFieldNames,
+            registry,
+            oldRegistry,
+            preservingFieldDeclarationOrder));
     context.addSerializers(simpleSerializers);
     context.addDeserializers(new MessageDeserializers(registry, oldRegistry));
   }
@@ -75,6 +82,7 @@ public class JavaProtoModule extends Module {
     private boolean preservingProtoFieldNames;
     private @Nullable TypeRegistry registry;
     private JsonFormat.@Nullable TypeRegistry oldRegistry;
+    private boolean preservingFieldDeclarationOrder;
 
     private Builder() {}
 
@@ -85,6 +93,15 @@ public class JavaProtoModule extends Module {
 
     public Builder preservingProtoFieldNames() {
       this.preservingProtoFieldNames = true;
+      return this;
+    }
+
+    /**
+     * Writes message fields in .proto declaration order instead of field-number order. See {@link
+     * JacksonFormat.PrinterBuilder#preservingFieldDeclarationOrder()}.
+     */
+    public Builder preservingFieldDeclarationOrder() {
+      this.preservingFieldDeclarationOrder = true;
       return this;
     }
 
@@ -100,7 +117,11 @@ public class JavaProtoModule extends Module {
 
     public JavaProtoModule build() {
       return new JavaProtoModule(
-          treatDefaultFieldsAsIs, preservingProtoFieldNames, registry, oldRegistry);
+          treatDefaultFieldsAsIs,
+          preservingProtoFieldNames,
+          registry,
+          oldRegistry,
+          preservingFieldDeclarationOrder);
     }
   }
 }

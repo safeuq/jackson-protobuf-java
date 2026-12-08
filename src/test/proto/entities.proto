@@ -18,3 +18,9 @@ message MapMessage {
   map<string, string> values = 1;
   map<string, Name> names = 2;
 }
+
+message Shuffled {
+  string third = 3;
+  string first = 1;
+  string second = 2;
+}
