@@ -33,6 +33,7 @@ dependencies {
 
   testImplementation("org.junit.jupiter:junit-jupiter:5.9.2")
   testImplementation("com.google.guava:guava-testlib:$guavaVersion")
+  testImplementation("com.fasterxml.jackson.module:jackson-module-jsonSchema:2.15.1")
 //  testImplementation("org.mockito:mockito-core")
 //  testImplementation("com.google.truth:truth")
 }

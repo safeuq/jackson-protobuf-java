@@ -16,10 +16,13 @@ package io.github.safeuq.proto.jackson;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.SerializerProvider;
+import com.fasterxml.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
 import com.fasterxml.jackson.databind.ser.std.StdSerializer;
 import com.google.protobuf.InvalidProtocolBufferException;
+import com.google.protobuf.Message;
 import com.google.protobuf.MessageOrBuilder;
 import com.google.protobuf.TypeRegistry;
 import com.google.protobuf.util.JsonFormat;
@@ -92,5 +95,18 @@ public class MessageSerializer extends StdSerializer<MessageOrBuilder> {
     } catch (InvalidProtocolBufferException exception) {
       throw new JsonMappingException(null, exception.getMessage(), exception);
     }
+  }
+
+  @Override
+  public void acceptJsonFormatVisitor(
+      final JsonFormatVisitorWrapper visitor, final JavaType typeHint) throws JsonMappingException {
+    final Message defaultInstance = MessageFields.defaultInstanceOf(typeHint.getRawClass());
+    if (defaultInstance == null) {
+      // MessageOrBuilder, DynamicMessage and the like: the fields are only known at runtime.
+      super.acceptJsonFormatVisitor(visitor, typeHint);
+      return;
+    }
+    new MessageFormatVisitor(preservingProtoFieldNames)
+        .visitMessage(defaultInstance, visitor, typeHint);
   }
 }
