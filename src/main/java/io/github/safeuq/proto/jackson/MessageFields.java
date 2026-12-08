@@ -14,17 +14,55 @@
 
 package io.github.safeuq.proto.jackson;
 
+import com.google.protobuf.BoolValue;
+import com.google.protobuf.BytesValue;
 import com.google.protobuf.Descriptors.Descriptor;
 import com.google.protobuf.Descriptors.FieldDescriptor;
+import com.google.protobuf.DoubleValue;
+import com.google.protobuf.FloatValue;
+import com.google.protobuf.Int32Value;
+import com.google.protobuf.Int64Value;
 import com.google.protobuf.Internal;
 import com.google.protobuf.Message;
+import com.google.protobuf.StringValue;
+import com.google.protobuf.UInt32Value;
+import com.google.protobuf.UInt64Value;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.HashSet;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /** Looks up the proto fields behind a protoc-generated message class. */
 final class MessageFields {
+  private static final Set<String> WRAPPER_TYPES = new HashSet<>();
+
+  static {
+    for (final Descriptor wrapper :
+        new Descriptor[] {
+          BoolValue.getDescriptor(),
+          Int32Value.getDescriptor(),
+          UInt32Value.getDescriptor(),
+          Int64Value.getDescriptor(),
+          UInt64Value.getDescriptor(),
+          StringValue.getDescriptor(),
+          BytesValue.getDescriptor(),
+          FloatValue.getDescriptor(),
+          DoubleValue.getDescriptor()
+        }) {
+      WRAPPER_TYPES.add(wrapper.getFullName());
+    }
+  }
+
   private MessageFields() {}
+
+  /**
+   * Whether the message is a wrapper type (e.g. {@code google.protobuf.Int64Value}), which {@link
+   * JacksonFormat} writes as its bare {@code value} field.
+   */
+  static boolean isWrapper(final Descriptor descriptor) {
+    return WRAPPER_TYPES.contains(descriptor.getFullName());
+  }
 
   /**
    * Returns the default instance of a protoc-generated message class, or {@code null} for any other

@@ -1,12 +1,17 @@
 package io.github.safeuq.proto.jackson;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
+import com.fasterxml.jackson.databind.BeanDescription;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.introspect.AnnotatedMember;
 import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.module.jsonSchema.JsonSchemaGenerator;
+import com.google.protobuf.Int64Value;
+import io.github.safeuq.proto.entities.Name;
 import io.github.safeuq.proto.entities.Person;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -128,5 +133,44 @@ public class MessagePropertiesTest {
     final List<String> names = new ArrayList<>();
     node.fieldNames().forEachRemaining(names::add);
     return names;
+  }
+
+  @Test
+  public void testWrapperPropertyFlattensToItsValue() {
+    final JsonMapper mapper = JsonMapper.builder().addModule(new JavaProtoModule()).build();
+    // What swagger-core does: take the property's getter type, then look for a @JsonValue accessor.
+    final BeanPropertyDefinition balance =
+        mapper
+            .getSerializationConfig()
+            .introspect(mapper.constructType(Person.class))
+            .findProperties()
+            .stream()
+            .filter(property -> property.getName().equals("balance"))
+            .findFirst()
+            .orElseThrow(AssertionError::new);
+    final BeanDescription balanceDescription =
+        mapper.getSerializationConfig().introspect(balance.getPrimaryType());
+    final AnnotatedMember valueAccessor = balanceDescription.findJsonValueAccessor();
+
+    assertEquals(Int64Value.class, balance.getRawPrimaryType());
+    assertEquals("getValue", valueAccessor.getName());
+    assertEquals(long.class, valueAccessor.getRawType());
+    assertNull(
+        mapper
+            .getSerializationConfig()
+            .introspect(mapper.constructType(Name.class))
+            .findJsonValueAccessor());
+  }
+
+  @Test
+  public void testWrapperSerializationUnchanged() throws Exception {
+    final JsonMapper mapper = JsonMapper.builder().addModule(new JavaProtoModule()).build();
+    final Person person = Person.newBuilder().setBalance(Int64Value.of(5)).build();
+
+    final String json = mapper.writeValueAsString(person);
+
+    assertEquals("{\"balance\":\"5\"}", json);
+    assertEquals(person, mapper.readValue(json, Person.class));
+    assertEquals("\"5\"", mapper.writeValueAsString(Int64Value.of(5)));
   }
 }

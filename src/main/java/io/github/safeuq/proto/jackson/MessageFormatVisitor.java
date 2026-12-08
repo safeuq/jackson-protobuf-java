@@ -26,25 +26,16 @@ import com.fasterxml.jackson.databind.jsonFormatVisitors.JsonObjectFormatVisitor
 import com.fasterxml.jackson.databind.jsonFormatVisitors.JsonStringFormatVisitor;
 import com.fasterxml.jackson.databind.type.TypeFactory;
 import com.google.protobuf.Any;
-import com.google.protobuf.BoolValue;
-import com.google.protobuf.BytesValue;
 import com.google.protobuf.Descriptors.Descriptor;
 import com.google.protobuf.Descriptors.EnumValueDescriptor;
 import com.google.protobuf.Descriptors.FieldDescriptor;
-import com.google.protobuf.DoubleValue;
 import com.google.protobuf.Duration;
 import com.google.protobuf.FieldMask;
-import com.google.protobuf.FloatValue;
-import com.google.protobuf.Int32Value;
-import com.google.protobuf.Int64Value;
 import com.google.protobuf.ListValue;
 import com.google.protobuf.Message;
 import com.google.protobuf.NullValue;
-import com.google.protobuf.StringValue;
 import com.google.protobuf.Struct;
 import com.google.protobuf.Timestamp;
-import com.google.protobuf.UInt32Value;
-import com.google.protobuf.UInt64Value;
 import com.google.protobuf.Value;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -61,17 +52,6 @@ import java.util.Set;
 final class MessageFormatVisitor {
   private static final Set<String> STRING_MESSAGES =
       fullNames(Timestamp.getDescriptor(), Duration.getDescriptor(), FieldMask.getDescriptor());
-  private static final Set<String> WRAPPER_MESSAGES =
-      fullNames(
-          BoolValue.getDescriptor(),
-          Int32Value.getDescriptor(),
-          UInt32Value.getDescriptor(),
-          Int64Value.getDescriptor(),
-          UInt64Value.getDescriptor(),
-          StringValue.getDescriptor(),
-          BytesValue.getDescriptor(),
-          FloatValue.getDescriptor(),
-          DoubleValue.getDescriptor());
   // Struct holds arbitrary keys and Any holds "@type" plus the packed message's fields, so both are
   // described as objects without declared properties.
   private static final Set<String> OPEN_OBJECT_MESSAGES =
@@ -94,7 +74,7 @@ final class MessageFormatVisitor {
       visitor.expectStringFormat(typeHint);
       return;
     }
-    if (WRAPPER_MESSAGES.contains(fullName)) {
+    if (MessageFields.isWrapper(descriptor)) {
       visitValue(descriptor.findFieldByName("value"), defaultInstance, visitor, typeHint);
       return;
     }
